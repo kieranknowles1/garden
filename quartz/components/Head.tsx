@@ -1,5 +1,4 @@
 import { i18n } from "../i18n"
-import { FullSlug, getFileExtension, joinSegments, pathToRoot, simplifySlug } from "../util/path"
 import { CSSResourceToStyleElement, JSResourceToScriptElement } from "../util/resources"
 import { googleFontHref, googleFontSubsetHref } from "../util/theme"
 import { QuartzComponent, QuartzComponentConstructor, QuartzComponentProps } from "./types"
@@ -23,17 +22,9 @@ export default (() => {
 
     const { css, js, additionalHead } = externalResources
 
-    const url = new URL(`https://${cfg.baseUrl ?? "example.com"}`)
-    const path = url.pathname as FullSlug
-    const baseDir = fileData.slug === "404" ? path : pathToRoot(fileData.slug!)
-    const iconPath = joinSegments(baseDir, "static/icon.png")
-
     // The page's public URL, as the sitemap lists it: `folder/` for `folder/index`,
     // no `index` for the home page, encoded.
     const isNotFound = fileData.slug === "404"
-    const pageUrl = isNotFound
-      ? url.toString()
-      : joinSegments(url.toString(), encodeURI(simplifySlug(fileData.slug!)))
     // Notes (not the home page, folder or tag pages) are articles.
     const isArticle =
       !isNotFound &&
@@ -46,10 +37,8 @@ export default (() => {
     const published = isArticle ? realDate(fileData, "published")?.toISOString() : undefined
     const modified = isArticle ? realDate(fileData, "modified")?.toISOString() : undefined
 
-    const usesCustomOgImage = ctx.cfg.plugins.emitters.some((e) => e.name === "CustomOgImages")
     // the Fonts plugin (configuration.fonts, on by default) loads the fonts itself
     const fontsPluginOn = ctx.cfg.plugins.emitters.some((e) => e.name === "Fonts")
-    const ogImageDefaultPath = `https://${cfg.baseUrl}/static/og-image.png`
 
     const coreStylesheet = css[0]?.content
     const coreScript = js.find(
@@ -77,39 +66,9 @@ export default (() => {
         )}
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-        <meta property="og:site_name" content={cfg.pageTitle} />
-        <meta property="og:title" content={title} />
-        <meta property="og:type" content={isArticle ? "article" : "website"} />
         {published && <meta property="article:published_time" content={published} />}
         {modified && <meta property="article:modified_time" content={modified} />}
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content={title} />
-        <meta name="twitter:description" content={description} />
-        <meta property="og:description" content={description} />
-        <meta property="og:image:alt" content={description} />
 
-        {!usesCustomOgImage && (
-          <>
-            <meta property="og:image" content={ogImageDefaultPath} />
-            <meta property="og:image:url" content={ogImageDefaultPath} />
-            <meta name="twitter:image" content={ogImageDefaultPath} />
-            <meta
-              property="og:image:type"
-              content={`image/${getFileExtension(ogImageDefaultPath) ?? "png"}`}
-            />
-          </>
-        )}
-
-        {cfg.baseUrl && (
-          <>
-            <meta property="twitter:domain" content={cfg.baseUrl}></meta>
-            <meta property="og:url" content={pageUrl}></meta>
-            <meta property="twitter:url" content={pageUrl}></meta>
-            {!isNotFound && <link rel="canonical" href={pageUrl} />}
-          </>
-        )}
-
-        <link rel="icon" href={iconPath} />
         <meta name="description" content={description} />
         <meta name="generator" content="Quartz" />
 

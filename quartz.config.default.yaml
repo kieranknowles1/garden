@@ -8,7 +8,7 @@ configuration:
   locale: en-GB
   drafts:
     enabled: false
-  baseUrl: quartz.jzhao.xyz
+  baseUrl: garden.selwonk.uk
   ignorePatterns:
     - private
     - templates
