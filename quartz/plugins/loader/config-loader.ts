@@ -26,7 +26,6 @@ import {
 } from "./types"
 import {
   parsePluginSource,
-  installPlugin,
   installNativeDeps,
   getPluginEntryPoint,
   toFileUrl,
@@ -474,10 +473,6 @@ export async function loadQuartzConfig(
         })
         if (installed) linkPeerDependencies(npmPluginDir(name, PLUGINS_DIR))
         continue
-      }
-      const result = await installPlugin(gitSpec, { verbose: false })
-      if (result.nativeDeps.size > 0) {
-        allNativeDeps.set(gitSpec.name, result.nativeDeps)
       }
     } catch (err) {
       pluginLoadFailed(entry, undefined, "could not be installed", err)
