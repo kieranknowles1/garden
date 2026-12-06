@@ -1,7 +1,8 @@
 ---
 categories:
   - "[[Beyond Skyrim Cyrodiil]]"
-modified: 2026-11-25T22:26:58.000Z
+  - "[[County Bruma]]"
+modified: 2026-12-05T17:27:07.000Z
 urls:
   - https://www.nexusmods.com/skyrimspecialedition/mods/10917
 ---
@@ -99,9 +100,29 @@ One is never enough.
 	- Make sure Serulius is close enough (1.5 cells max)
 	- Prevent scene from starting during the Neremus-Armion intro
 	- Stop scene when talking to an actor. Workaround for potential softlock if speaking to Serulius or Dar'taqto once Armion has left.
+- Fix Snowstone Rest sign texture sets with SMIM installed. Obsoletes existing SMIM patch.
 ## Stormcloak in Chains
 - Don't fail interrogation objectives until jailbreak route is locked in.
 - Prevent incursion Stormcloaks from sandboxing if not in combat.
 - Bring up "Improve your persuasion" objective after backing out of dialogue during either interrogation.
 - Enable "I want to free you" topic during first part of second interrogation.
-- Fix "We've got to find Bjarni" line not playing if Stormcloaks are enabled into combat.
+- Fix "We've got to find Bjarni" line not playing if Stormcloaks are enabled directly into combat.
+# Early December 2026
+## Alammu's Veil
+- Fix Alammu waiting perpetually where she was at the end of Renod's song scene
+- Fix VO/subtitle mismatch in arrest for guards with `MaleStandard` voice type.
+- Fix potential double forcegreet
+- Remove heirloom when reporting smuggling to guard. Tweak prompt to imply showing package.
+- Add missing give/take animations
+- Fix Alammu's last line hanging if returning heirloom
+- [ ] Post merge TODO - Rename `Voice/.../CYRR01MaleStandard/CYRBrumaMS_CYRBrumaMS01Sha_000D49BD_1` to match new form ID and regenerate lip
+## Stormcloak in Chains
+- Replace response for `CYRFortPalePassMS01FreePrisonerConfirmTopic` with a more appropriate line
+- Prevent Bjarni from calling the player an Imperial dog if he thinks they're a Stormcloak
+- Remove "We're locking the fort" from the initial guard's dialogue
+- Don't lock exit until Stormcloak incursion or breakout starts
+- Fix grammar error in `CYRFortPalePassMS01LockJammed`: Can't be open -> can't be opened
+- Assign `MusDungeonFort` to main fort cell and captain's quarters for consistency
+- Reword "improve your interrogation skills" objective to make the option of leaving more explicit
+- Fix Bjarni not attacking jailer if interrupting exit cell scene
+- Fix inappropriate dialogue if casting calm on Varro during the final confrontation

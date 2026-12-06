@@ -1,7 +1,8 @@
 ---
 categories:
   - "[[Beyond Skyrim Cyrodiil]]"
-modified: 2026-11-19T21:49:16.000Z
+  - "[[County Bruma]]"
+modified: 2026-12-05T17:27:07.000Z
 status: Complete
 tags:
   - project/beyond-skyrim

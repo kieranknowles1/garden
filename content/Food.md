@@ -1,5 +1,7 @@
 ---
-modified: 2026-11-19T21:49:16.000Z
+aliases:
+  - Recipes
+modified: 2026-12-01T12:47:41.000Z
 ---
 > Food, Glorious Food
 

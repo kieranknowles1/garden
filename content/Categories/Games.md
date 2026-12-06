@@ -1,7 +1,7 @@
 ---
 cssclasses:
   - full-width
-modified: 2026-11-19T21:49:16.000Z
+modified: 2026-12-01T20:23:15.000Z
 ---
 
 ```base
