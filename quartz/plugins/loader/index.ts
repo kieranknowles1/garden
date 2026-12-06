@@ -17,7 +17,6 @@ import {
 } from "../types"
 import {
   parsePluginSource,
-  installPlugin,
   getPluginEntryPoint,
   toFileUrl,
   isLocalSource,
@@ -166,8 +165,9 @@ async function resolveSinglePlugin(
 
   if (pluginSource === "git") {
     try {
+      throw "Git plugins are unsupported in this fork"
       const gitSpec = parsePluginSource(packageName)
-      await installPlugin(gitSpec, { verbose: options.verbose })
+      // await installPlugin(gitSpec, { verbose: options.verbose })
       const entryPoint = getPluginEntryPoint(gitSpec.name)
 
       // Import the plugin

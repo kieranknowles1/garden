@@ -1,18 +1,14 @@
 import fs from "fs"
 import path from "path"
 import {
-  assertCommit,
   assertNpmSpec,
   assertRef,
   assertRepoUrl,
-  git as runGit,
   npm,
 } from "../../cli/subprocess.js"
 import { writePluginIndex } from "../../cli/plugin-index.js"
 import { listPluginDirNames } from "../../cli/npm-plugins.js"
 import { currentLockfilePath } from "../../cli/lockfile-path.js"
-import git from "isomorphic-git"
-import http from "isomorphic-git/http/node"
 import { styleText } from "util"
 import { pathToFileURL } from "url"
 import { PluginSource } from "./types"
@@ -48,7 +44,6 @@ export interface GitPluginSpec {
 export type PluginInstallSource = string | GitPluginSpec
 
 const PLUGINS_CACHE_DIR = path.join(process.cwd(), ".quartz", "plugins")
-const GIT_TIMEOUT_MS = 300_000
 
 /**
  * Commit pinned for this plugin in quartz.lock.json, if the lock entry still
@@ -83,24 +78,6 @@ export function cloneArgs(repo: string, ref: string | undefined, dir: string): s
     dir,
   ]
 }
-
-/** Move a fresh shallow clone to the lockfile-pinned commit. Warns (and keeps the tip) on failure. */
-function checkoutLockedCommit(dir: string, commit: string, name: string): void {
-  try {
-    assertCommit(commit)
-    const head = runGit(["rev-parse", "HEAD"], { cwd: dir }).trim()
-    if (head === commit) return
-    runGit(["fetch", "--depth", "1", "origin", commit], { cwd: dir, timeout: GIT_TIMEOUT_MS })
-    runGit(["checkout", "--quiet", commit], { cwd: dir, timeout: 60_000 })
-  } catch {
-    console.warn(
-      styleText("yellow", `⚠`) +
-        ` ${name}: could not check out ${commit.slice(0, 7)} pinned in quartz.lock.json; using the latest commit instead.` +
-        ` Run 'npx quartz plugin install' to fix the lockfile.`,
-    )
-  }
-}
-
 /**
  * Check if a source string refers to a local file path.
  * Local sources start with ./, ../, / or a Windows drive letter (e.g. C:\).
@@ -232,34 +209,6 @@ function extractRepoName(url: string): string {
 }
 
 /**
- * Collect native (peer) dependencies from a plugin that declares requiresInstall.
- */
-function collectNativeDeps(pluginDir: string): Map<string, string> {
-  const result = new Map<string, string>()
-  const pkgPath = path.join(pluginDir, "package.json")
-  if (!fs.existsSync(pkgPath)) return result
-
-  try {
-    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"))
-    const manifest = pkg.quartz ?? pkg.manifest ?? {}
-    if (!manifest.requiresInstall) return result
-
-    const peerDeps: Record<string, string> = pkg.peerDependencies ?? {}
-    const sharedExternals = getSharedExternals()
-    for (const [name, range] of Object.entries(peerDeps)) {
-      if (sharedExternals.some((prefix) => name.startsWith(prefix))) {
-        continue
-      }
-      result.set(name, range)
-    }
-  } catch {
-    // ignore parse errors
-  }
-
-  return result
-}
-
-/**
  * Install all collected native dependencies into the Quartz root with a single
  * `npm install --no-save`. Lets npm resolve compatible versions across plugins.
  */
@@ -340,28 +289,6 @@ export function installNativeDeps(
     )
     throw new Error(`Native dependency installation failed: ${message}`)
   }
-}
-
-function isDistGitignored(pluginDir: string): boolean {
-  const gitignorePath = path.join(pluginDir, ".gitignore")
-  if (!fs.existsSync(gitignorePath)) return false
-
-  const lines = fs.readFileSync(gitignorePath, "utf-8").split("\n")
-  return lines.some((line) => {
-    const trimmed = line.trim()
-    return trimmed === "dist" || trimmed === "dist/" || trimmed === "/dist" || trimmed === "/dist/"
-  })
-}
-
-function hasPrebuiltDist(pluginDir: string): boolean {
-  const distDir = path.join(pluginDir, "dist")
-  return fs.existsSync(distDir) && !isDistGitignored(pluginDir)
-}
-
-function needsBuild(pluginDir: string): boolean {
-  if (isDistGitignored(pluginDir)) return true
-  const distDir = path.join(pluginDir, "dist")
-  return !fs.existsSync(distDir)
 }
 
 function findPluginByPackageName(packageName: string): string | null {
@@ -461,229 +388,6 @@ export function linkPeerDependencies(pluginDir: string): void {
     const target = path.relative(path.dirname(peerNodeModulesPath), hostPeerPath)
     trySymlink(target, peerNodeModulesPath)
   }
-}
-
-function buildInstalledPlugin(pluginDir: string, name: string, verbose?: boolean): void {
-  if (hasPrebuiltDist(pluginDir)) {
-    if (verbose) {
-      console.log(styleText("green", `✓`), `${name}: using pre-built dist/`)
-    }
-    linkPeerDependencies(pluginDir)
-    return
-  }
-
-  try {
-    const shouldBuild = needsBuild(pluginDir)
-
-    if (verbose) {
-      console.log(styleText("cyan", `→`), `${name}: installing dependencies...`)
-    }
-    // Quartz's .npmrc reaches a nested npm only when npm started Quartz; without it, npm installs
-    // the peers a dependency declares, and the plugin keeps its own Preact
-    npm(["install", "--ignore-scripts", "--legacy-peer-deps"], {
-      cwd: pluginDir,
-      stdio: verbose ? "inherit" : "pipe",
-      timeout: 120_000,
-    })
-
-    if (shouldBuild) {
-      if (verbose) {
-        console.log(styleText("cyan", `→`), `${name}: building...`)
-      }
-      npm(["run", "build"], {
-        cwd: pluginDir,
-        stdio: verbose ? "inherit" : "pipe",
-        timeout: 120_000,
-      })
-    }
-
-    npm(["prune", "--omit=dev", "--legacy-peer-deps"], {
-      cwd: pluginDir,
-      stdio: verbose ? "inherit" : "pipe",
-      timeout: 60_000,
-    })
-
-    linkPeerDependencies(pluginDir)
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    console.error(styleText("red", `✗`), `${name}: post-install build failed: ${message}`)
-    throw new Error(`Failed to build plugin ${name}: ${message}`)
-  }
-}
-
-interface PluginInstallResult {
-  pluginDir: string
-  nativeDeps: Map<string, string>
-}
-
-/**
- * Install a plugin from a Git repository, or symlink a local plugin.
- * Returns the plugin directory and any native dependencies it requires.
- */
-export async function installPlugin(
-  spec: GitPluginSpec,
-  options: { verbose?: boolean; force?: boolean } = {},
-): Promise<PluginInstallResult> {
-  const pluginDir = path.join(PLUGINS_CACHE_DIR, spec.name)
-
-  // Local source: symlink instead of clone
-  if (spec.local) {
-    if (!fs.existsSync(spec.repo)) {
-      throw new Error(`Local plugin path does not exist: ${spec.repo}`)
-    }
-
-    if (!options.force && fs.existsSync(pluginDir)) {
-      // Check if existing entry is already a symlink to the right place
-      let linked = false
-      try {
-        const stat = fs.lstatSync(pluginDir)
-        linked = stat.isSymbolicLink() && fs.realpathSync(pluginDir) === fs.realpathSync(spec.repo)
-      } catch {
-        // stat failed, recreate
-      }
-      if (linked) {
-        if (options.verbose) {
-          console.log(styleText("cyan", `→`), `Plugin ${spec.name} already linked`)
-        }
-        linkPeerDependencies(pluginDir)
-        return { pluginDir, nativeDeps: collectNativeDeps(pluginDir) }
-      }
-    }
-
-    // Clean up if force reinstall or existing non-symlink entry
-    if (fs.existsSync(pluginDir)) {
-      const stat = fs.lstatSync(pluginDir)
-      if (stat.isSymbolicLink()) {
-        fs.unlinkSync(pluginDir)
-      } else {
-        fs.rmSync(pluginDir, { recursive: true })
-      }
-    }
-
-    // Ensure parent directory exists
-    const parentDir = path.dirname(pluginDir)
-    if (!fs.existsSync(parentDir)) {
-      fs.mkdirSync(parentDir, { recursive: true })
-    }
-
-    if (options.verbose) {
-      console.log(styleText("cyan", `→`), `Linking ${spec.name} from ${spec.repo}...`)
-    }
-
-    fs.symlinkSync(spec.repo, pluginDir, "dir")
-
-    if (options.verbose) {
-      console.log(styleText("green", `✓`), `Linked ${spec.name}`)
-    }
-
-    linkPeerDependencies(pluginDir)
-    return { pluginDir, nativeDeps: collectNativeDeps(pluginDir) }
-  }
-
-  // Git source: clone
-  // Check if already installed
-  if (!options.force && fs.existsSync(pluginDir)) {
-    // For subdir installs, the .git directory is removed after extraction,
-    // so check for package.json instead. For full-repo installs, check git HEAD.
-    if (spec.subdir) {
-      const pkgPath = path.join(pluginDir, "package.json")
-      if (fs.existsSync(pkgPath)) {
-        if (options.verbose) {
-          console.log(styleText("cyan", `→`), `Plugin ${spec.name} already installed`)
-        }
-        return { pluginDir, nativeDeps: collectNativeDeps(pluginDir) }
-      }
-    } else {
-      try {
-        await git.resolveRef({ fs, dir: pluginDir, ref: "HEAD" })
-        if (options.verbose) {
-          console.log(styleText("cyan", `→`), `Plugin ${spec.name} already installed`)
-        }
-        return { pluginDir, nativeDeps: collectNativeDeps(pluginDir) }
-      } catch {
-        // If git operations fail, re-clone
-      }
-    }
-  }
-
-  // Clean up if force reinstall or stale install
-  if (fs.existsSync(pluginDir)) {
-    fs.rmSync(pluginDir, { recursive: true })
-  }
-
-  if (options.verbose) {
-    const refSuffix = spec.ref ? `#${spec.ref}` : ""
-    const subdirSuffix = spec.subdir ? ` (subdir: ${spec.subdir})` : ""
-    console.log(
-      styleText("cyan", `→`),
-      `Cloning ${spec.name} from ${spec.repo}${refSuffix}${subdirSuffix}...`,
-    )
-  }
-
-  if (spec.subdir) {
-    const tmpDir = pluginDir + ".__tmp__"
-    if (fs.existsSync(tmpDir)) {
-      fs.rmSync(tmpDir, { recursive: true })
-    }
-
-    runGit(cloneArgs(spec.repo, spec.ref, tmpDir), { timeout: GIT_TIMEOUT_MS })
-    const locked = readLockedCommit(spec)
-    if (locked) checkoutLockedCommit(tmpDir, locked, spec.name)
-
-    const subdirPath = path.join(tmpDir, spec.subdir)
-    if (!fs.existsSync(subdirPath)) {
-      fs.rmSync(tmpDir, { recursive: true })
-      throw new Error(`Subdirectory "${spec.subdir}" not found in repository ${spec.repo}`)
-    }
-
-    fs.renameSync(subdirPath, pluginDir)
-    fs.rmSync(tmpDir, { recursive: true })
-  } else {
-    runGit(cloneArgs(spec.repo, spec.ref, pluginDir), { timeout: GIT_TIMEOUT_MS })
-    const locked = readLockedCommit(spec)
-    if (locked) checkoutLockedCommit(pluginDir, locked, spec.name)
-  }
-
-  buildInstalledPlugin(pluginDir, spec.name, options.verbose)
-
-  if (options.verbose) {
-    console.log(styleText("green", `✓`), `Installed ${spec.name}`)
-  }
-
-  return { pluginDir, nativeDeps: collectNativeDeps(pluginDir) }
-}
-
-/**
- * Install multiple plugins from Git repositories
- */
-export async function installPlugins(
-  sources: PluginInstallSource[],
-  options: { verbose?: boolean; force?: boolean } = {},
-): Promise<Map<string, string>> {
-  const installed = new Map<string, string>()
-  const allNativeDeps = new Map<string, Map<string, string>>()
-
-  for (const source of sources) {
-    try {
-      const spec = typeof source === "string" ? parsePluginSource(source) : source
-      const result = await installPlugin(spec, options)
-      installed.set(spec.name, result.pluginDir)
-      if (result.nativeDeps.size > 0) {
-        allNativeDeps.set(spec.name, result.nativeDeps)
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      console.error(styleText("red", `✗`), `Failed to install plugin: ${message}`)
-    }
-  }
-
-  if (allNativeDeps.size > 0) {
-    installNativeDeps(allNativeDeps, options)
-  }
-
-  await regeneratePluginIndex(options)
-
-  return installed
 }
 
 /**
@@ -792,54 +496,6 @@ export function getPluginSubpathEntry(name: string, subpath: string): string | n
   }
 
   return null
-}
-/**
- * Update all installed plugins
- */
-export async function updatePlugins(options: { verbose?: boolean } = {}): Promise<void> {
-  if (!fs.existsSync(PLUGINS_CACHE_DIR)) {
-    console.log("No plugins installed")
-    return
-  }
-
-  const plugins = fs.readdirSync(PLUGINS_CACHE_DIR)
-
-  for (const pluginName of plugins) {
-    const pluginDir = path.join(PLUGINS_CACHE_DIR, pluginName)
-
-    try {
-      // Check if it's a git repo
-      await git.resolveRef({ fs, dir: pluginDir, ref: "HEAD" })
-
-      if (options.verbose) {
-        console.log(styleText("cyan", `→`), `Updating ${pluginName}...`)
-      }
-
-      // Fetch latest
-      await git.fetch({
-        fs,
-        http,
-        dir: pluginDir,
-        singleBranch: true,
-      })
-
-      // Checkout to latest fetched commit
-      await git.checkout({
-        fs,
-        dir: pluginDir,
-        ref: "FETCH_HEAD",
-        force: true,
-      })
-
-      if (options.verbose) {
-        console.log(styleText("green", `✓`), `Updated ${pluginName}`)
-      }
-    } catch (error) {
-      if (options.verbose) {
-        console.error(styleText("yellow", `⚠`), `Skipping ${pluginName}: Not a git repo`)
-      }
-    }
-  }
 }
 
 /**
