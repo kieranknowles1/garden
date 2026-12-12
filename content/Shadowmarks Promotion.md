@@ -1,10 +1,12 @@
 ---
 categories:
   - "[[Beyond Skyrim Cyrodiil]]"
-modified: 2026-11-19T21:49:16.000Z
+  - "[[Projects]]"
+publish: true
+modified: 2026-12-11T22:58:26.000Z
 status: Complete
-tags:
-  - project/beyond-skyrim
+urls:
+  - REMOVED
 ---
 ![](https://photos.selwonk.uk/api/assets/88956007-dea6-4b85-b332-751249f26e9b/thumbnail?size=preview#.jpg)
 - [x] Multiple marks enabled at once (loot -> member)

@@ -1,6 +1,7 @@
 ---
 cssclasses:
   - full-width
+publish: true
 modified: 2026-12-01T20:23:15.000Z
 ---
 

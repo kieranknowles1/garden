@@ -1,6 +1,7 @@
 ---
 aliases:
   - General Data Protection Regulation
+publish: true
 modified: 2026-11-23T17:23:49.000Z
 status: Work in Progress
 ---

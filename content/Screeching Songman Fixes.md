@@ -2,10 +2,12 @@
 categories:
   - "[[Beyond Skyrim Cyrodiil]]"
   - "[[County Bruma]]"
-modified: 2026-12-05T17:27:07.000Z
+  - "[[Projects]]"
+publish: true
+modified: 2026-12-11T22:58:26.000Z
 status: Complete
-tags:
-  - project/beyond-skyrim
+urls:
+  - REMOVED
 ---
 
 ![](https://photos.selwonk.uk/api/assets/d299e734-e24a-477c-ac2b-630502acf414/thumbnail?size=preview#.jpg)

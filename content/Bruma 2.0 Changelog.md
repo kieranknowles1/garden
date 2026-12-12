@@ -2,6 +2,7 @@
 categories:
   - "[[Beyond Skyrim Cyrodiil]]"
   - "[[County Bruma]]"
+publish: true
 modified: 2026-12-05T17:27:07.000Z
 urls:
   - https://www.nexusmods.com/skyrimspecialedition/mods/10917
