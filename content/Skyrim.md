@@ -3,10 +3,10 @@ categories:
   - "[[Games]]"
 cover: "[[Skyrim.jpg]]"
 genres:
-  - "[[Genres#RPG]]"
   - "[[Fantasy]]"
+  - "[[Genres#RPG]]"
 publish: true
-modified: 2026-11-24T21:21:39.000Z
+modified: 2026-12-26T00:35:56.000Z
 ---
 > Just one more mod
 ![[Category Listing.base]]
@@ -63,7 +63,7 @@ Solution: Run `player.SCAOnActor` to reset all attackers. This doesn't stop them
 ## Interiors Black
 Symptom: Certain interior cells render as solid black, even when holding a torch.
 
-Solution: In xEdit, ensure the cell's fog near/far is not set to zero by enabling `Lighting → Inherits → Fog Power, Fog Max`
+Solution: In xEdit, ensure the cell's fog near/far is not set to zero by enabling `Lighting -> Inherits -> Fog Power, Fog Max`
 
 ## No Lighting
 Symptom: No interior or held lights have any effect.

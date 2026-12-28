@@ -1,10 +1,10 @@
 ---
 categories:
-  - "[[Skyrim]]"
-  - "[[Projects]]"
   - "[[Mutagen]]"
+  - "[[Projects]]"
+  - "[[Skyrim]]"
 publish: true
-modified: 2026-12-11T22:58:26.000Z
+modified: 2026-12-26T00:35:56.000Z
 status: Complete
 urls:
   - https://github.com/Mutagen-Modding/Mutagen/pull/707

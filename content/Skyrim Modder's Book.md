@@ -1,9 +1,9 @@
 ---
 categories:
-  - "[[Skyrim]]"
   - "[[Resouces]]"
+  - "[[Skyrim]]"
 publish: true
-modified: 2026-11-25T13:51:45.000Z
+modified: 2026-12-26T00:35:56.000Z
 ---
 ```table-of-contents
 ```
